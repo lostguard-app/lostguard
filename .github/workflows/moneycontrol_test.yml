@@ -1,10 +1,12 @@
-name: Moneycontrol FII-DII Test
+name: Moneycontrol FII-DII Automation
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "30 12 * * 1-5"
 
 jobs:
-  test:
+  collect:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,6 +22,9 @@ jobs:
         run: |
           pip install requests beautifulsoup4
 
-      - name: Test Moneycontrol scraper
+      - name: Fetch Moneycontrol and upload to Google Sheets
+        env:
+          GOOGLE_SCRIPT_URL: ${{ secrets.GOOGLE_SCRIPT_URL }}
+          FII_DII_SECRET: ${{ secrets.FII_DII_SECRET }}
         run: |
           python scripts/test_moneycontrol.py
