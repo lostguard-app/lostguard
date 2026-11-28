@@ -1,6 +1,8 @@
 import requests
 from bs4 import BeautifulSoup
 import re
+import os
+import json
 from datetime import datetime
 
 URL = "https://www.moneycontrol.com/stocks/marketstats/fii_dii_activity/"
@@ -15,6 +17,7 @@ HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
 }
 
+
 def parse_number(value):
     value = value.strip().replace(",", "").replace("₹", "")
 
@@ -28,14 +31,9 @@ def parse_number(value):
 
 
 def scrape_moneycontrol():
-
     print("Fetching Moneycontrol...")
 
-    response = requests.get(
-        URL,
-        headers=HEADERS,
-        timeout=30
-    )
+    response = requests.get(URL, headers=HEADERS, timeout=30)
 
     print("HTTP Status:", response.status_code)
     print("Page Size:", len(response.text))
@@ -43,33 +41,24 @@ def scrape_moneycontrol():
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, "html.parser")
-
     tables = soup.find_all("table")
 
     print("Tables found:", len(tables))
 
     records = []
 
-    date_pattern = re.compile(
-        r"\d{1,2}-[A-Za-z]{3}-\d{4}"
-    )
+    date_pattern = re.compile(r"\d{1,2}-[A-Za-z]{3}-\d{4}")
 
-    for table_index, table in enumerate(tables):
-
+    for table in tables:
         rows = table.find_all("tr")
 
         for row in rows:
-
             cells = row.find_all(["td", "th"])
 
             if not cells:
                 continue
 
-            texts = [
-                cell.get_text(" ", strip=True)
-                for cell in cells
-            ]
-
+            texts = [cell.get_text(" ", strip=True) for cell in cells]
             row_text = " ".join(texts)
 
             date_match = date_pattern.search(row_text)
@@ -82,7 +71,6 @@ def scrape_moneycontrol():
             numeric_values = []
 
             for text in texts:
-
                 if date_pattern.fullmatch(text.strip()):
                     continue
 
@@ -95,19 +83,14 @@ def scrape_moneycontrol():
                 except (ValueError, TypeError):
                     continue
 
-            # We need exactly 6 numbers:
-            # FII Buy, FII Sell, FII Net,
-            # DII Buy, DII Sell, DII Net
-
             if len(numeric_values) < 6:
                 continue
 
             values = numeric_values[-6:]
 
-            fii_buy, fii_sell, fii_net, \
-            dii_buy, dii_sell, dii_net = values
+            fii_buy, fii_sell, fii_net, dii_buy, dii_sell, dii_net = values
 
-            # Validate calculations
+            # Validation
             if abs((fii_buy - fii_sell) - fii_net) > 1:
                 continue
 
@@ -124,7 +107,7 @@ def scrape_moneycontrol():
                 "dii_net": dii_net
             })
 
-    # Remove duplicates
+    # Remove duplicate dates
     unique_records = {}
 
     for record in records:
@@ -134,8 +117,7 @@ def scrape_moneycontrol():
 
     if not records:
         raise RuntimeError(
-            "No valid FII/DII records found. "
-            "Moneycontrol HTML structure may have changed."
+            "No valid FII/DII records found."
         )
 
     records.sort(
@@ -148,16 +130,57 @@ def scrape_moneycontrol():
     return records
 
 
+def upload_to_google_sheet(records):
+
+    script_url = os.environ.get("GOOGLE_SCRIPT_URL")
+    secret = os.environ.get("FII_DII_SECRET")
+
+    if not script_url:
+        raise RuntimeError("GOOGLE_SCRIPT_URL missing")
+
+    if not secret:
+        raise RuntimeError("FII_DII_SECRET missing")
+
+    payload = {
+        "secret": secret,
+        "records": records
+    }
+
+    print("\nUploading records to Google Sheets...")
+
+    response = requests.post(
+        script_url,
+        json=payload,
+        timeout=60
+    )
+
+    print("Upload HTTP Status:", response.status_code)
+
+    response.raise_for_status()
+
+    result = response.json()
+
+    print("\n========== GOOGLE SHEETS RESULT ==========")
+    print(json.dumps(result, indent=2))
+
+    if not result.get("success"):
+        raise RuntimeError(
+            "Google Sheets upload failed: "
+            + str(result)
+        )
+
+    print("\nGOOGLE SHEETS UPLOAD SUCCESS ✅")
+
+
 if __name__ == "__main__":
 
     data = scrape_moneycontrol()
 
-    print("\n========== TEST RESULT ==========")
+    print("\n========== MONEYCONTROL RESULT ==========")
 
     print("Records found:", len(data))
 
     print("\nLATEST RECORD:")
-
     print(data[0])
 
     print("\nRECENT HISTORY:")
@@ -165,4 +188,7 @@ if __name__ == "__main__":
     for record in data[:5]:
         print(record)
 
-    print("\nTEST SUCCESS ✅")
+    print("\nSCRAPER SUCCESS ✅")
+
+    # Upload ALL historical records
+    upload_to_google_sheet(data)
