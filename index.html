@@ -384,6 +384,114 @@ function card(title,value,subtitle) {
   `;
 }
 
+  // ===============================
+// SMART MONEY V2 ANALYSIS
+// ===============================
+
+function getFlow(records, key) {
+  return records.reduce((sum, r) => sum + Number(r[key] || 0), 0);
+}
+
+function getStreak(key) {
+
+  if (!allRecords.length) return {
+    direction: "Neutral",
+    count: 0
+  };
+
+  const firstValue = Number(allRecords[0][key]);
+
+  if (firstValue === 0) return {
+    direction: "Neutral",
+    count: 0
+  };
+
+  const direction = firstValue > 0 ? "Buying" : "Selling";
+
+  let count = 0;
+
+  for (const record of allRecords) {
+
+    const value = Number(record[key]);
+
+    if (value === 0) break;
+
+    const currentDirection =
+      value > 0 ? "Buying" : "Selling";
+
+    if (currentDirection !== direction) break;
+
+    count++;
+  }
+
+  return {
+    direction: direction,
+    count: count
+  };
+}
+
+function getSentiment(net5, net10) {
+
+  if (net5 > 0 && net10 > 0) {
+    return {
+      label: "BULLISH",
+      color: "green",
+      emoji: "🟢"
+    };
+  }
+
+  if (net5 < 0 && net10 < 0) {
+    return {
+      label: "BEARISH",
+      color: "red",
+      emoji: "🔴"
+    };
+  }
+
+  return {
+    label: "MIXED / NEUTRAL",
+    color: "blue",
+    emoji: "🟡"
+  };
+}
+
+function smartMoneyAnalysis() {
+
+  const last5 = allRecords.slice(0, 5);
+  const last10 = allRecords.slice(0, 10);
+
+  const fii5 = getFlow(last5, "fii_net");
+  const dii5 = getFlow(last5, "dii_net");
+  const total5 = fii5 + dii5;
+
+  const fii10 = getFlow(last10, "fii_net");
+  const dii10 = getFlow(last10, "dii_net");
+  const total10 = fii10 + dii10;
+
+  const fiiStreak = getStreak("fii_net");
+  const diiStreak = getStreak("dii_net");
+
+  const sentiment = getSentiment(total5, total10);
+
+  return {
+    fii5,
+    dii5,
+    total5,
+
+    fii10,
+    dii10,
+    total10,
+
+    fiiStreak,
+    diiStreak,
+
+    sentiment,
+
+    sessions5: last5.length,
+    sessions10: last10.length
+  };
+}
+
 function renderDashboard() {
 
   if (!allRecords.length) {
