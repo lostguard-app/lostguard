@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FII DII Smart Money Dashboard</title>
+
+<style>
+:root {
+  --bg:#080d18;
+  --panel:#111a2b;
+  --panel2:#172338;
+  --border:#263650;
+  --text:#f2f5fa;
+  --muted:#8fa1ba;
+  --green:#27d49a;
+  --red:#ff6476;
+  --blue:#4c8dff;
+  --yellow:#ffc857;
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,Helvetica,sans-serif;
+}
+
+.container {
+  max-width:1150px;
+  margin:auto;
+  padding:16px;
+}
+
+header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-bottom:20px;
+}
+
+.logo h1 {
+  font-size:22px;
+  margin:0;
+}
+
+.logo p {
+  color:var(--muted);
+  font-size:12px;
+  margin:6px 0 0;
+}
+
+button {
+  border:none;
+  background:var(--blue);
+  color:white;
+  padding:11px 16px;
+  border-radius:10px;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+button:active { opacity:.8; }
+
+.status {
+  color:var(--muted);
+  font-size:12px;
+  margin:10px 0;
+}
+
+.cards {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+
+.card {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:16px;
+}
+
+.card .label {
+  color:var(--muted);
+  font-size:12px;
+  margin-bottom:10px;
+}
+
+.card .value {
+  font-size:23px;
+  font-weight:bold;
+}
+
+.card .sub {
+  color:var(--muted);
+  font-size:12px;
+  margin-top:8px;
+}
+
+.green { color:var(--green); }
+.red { color:var(--red); }
+.blue { color:var(--blue); }
+
+.section {
+  margin-top:18px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:16px;
+}
+
+.section-title {
+  font-size:16px;
+  font-weight:bold;
+  margin-bottom:14px;
+}
+
+.summary-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+
+.summary-box {
+  background:var(--panel2);
+  padding:14px;
+  border-radius:10px;
+}
+
+.summary-box .label {
+  font-size:12px;
+  color:var(--muted);
+}
+
+.summary-box .value {
+  margin-top:8px;
+  font-size:18px;
+  font-weight:bold;
+}
+
+.chart-wrap {
+  width:100%;
+  overflow:hidden;
+}
+
+canvas {
+  width:100%;
+  height:280px;
+  display:block;
+}
+
+.controls {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+
+select,input {
+  background:var(--panel2);
+  color:var(--text);
+  border:1px solid var(--border);
+  padding:10px;
+  border-radius:8px;
+}
+
+.table-wrap {
+  overflow-x:auto;
+}
+
+table {
+  border-collapse:collapse;
+  width:100%;
+  min-width:700px;
+}
+
+th,td {
+  padding:12px 10px;
+  border-bottom:1px solid var(--border);
+  text-align:right;
+  font-size:13px;
+  white-space:nowrap;
+}
+
+th {
+  color:var(--muted);
+  font-size:11px;
+  text-transform:uppercase;
+}
+
+th:first-child,td:first-child {
+  text-align:left;
+}
+
+footer {
+  text-align:center;
+  color:var(--muted);
+  font-size:11px;
+  padding:25px 0;
+}
+
+.loading {
+  text-align:center;
+  padding:40px;
+  color:var(--muted);
+}
+
+@media(max-width:800px) {
+  .cards {
+    grid-template-columns:repeat(2,1fr);
+  }
+
+  .card .value {
+    font-size:20px;
+  }
+
+  .summary-grid {
+    grid-template-columns:1fr;
+  }
+}
+
+@media(max-width:450px) {
+  .container {
+    padding:10px;
+  }
+
+  .logo h1 {
+    font-size:19px;
+  }
+
+  .cards {
+    gap:8px;
+  }
+
+  .card {
+    padding:12px;
+  }
+
+  .card .value {
+    font-size:18px;
+  }
+
+  .section {
+    padding:12px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+  <div class="logo">
+    <h1>📊 FII / DII Smart Money</h1>
+    <p>Indian Institutional Cash Market Activity</p>
+  </div>
+
+  <button onclick="loadData()">🔄 Refresh</button>
+</header>
+
+<div id="status" class="status">Connecting to database...</div>
+
+<div id="dashboard" class="loading">
+  Loading market data...
+</div>
+
+<footer>
+  Data Source: Moneycontrol · Automated Collection · FII/DII Smart Money Tracker
+</footer>
+
+</div>
+
+<script>
+
+const API_URL =
+"https://script.google.com/macros/s/AKfycbxLG-j33fnAhHkjrddDReRQrZApdJHIOi4IUWG_t1Fi_P9XwC9wPCKijctqwKuliuTk/exec";
+
+let allRecords = [];
+
+function loadData() {
+
+  document.getElementById("status").innerText =
+    "Fetching latest data...";
+
+  const callbackName =
+    "fiiCallback_" + Date.now();
+
+  window[callbackName] = function(data) {
+
+    delete window[callbackName];
+
+    if (!data || !data.success) {
+      document.getElementById("status").innerText =
+        "API error";
+      return;
+    }
+
+    allRecords = data.records || [];
+
+    allRecords.sort((a,b) =>
+      parseDate(b.date) - parseDate(a.date)
+    );
+
+    document.getElementById("status").innerText =
+      "✅ Connected | " + data.count +
+      " records loaded | Updated " +
+      new Date().toLocaleString("en-IN");
+
+    renderDashboard();
+
+  };
+
+  const script = document.createElement("script");
+
+  script.src =
+    API_URL + "?callback=" + callbackName;
+
+  script.onerror = function() {
+    document.getElementById("status").innerText =
+      "❌ Unable to connect to API";
+  };
+
+  document.body.appendChild(script);
+}
+
+function parseDate(str) {
+
+  const parts = str.split("-");
+
+  const months = {
+    Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,
+    Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11
+  };
+
+  return new Date(
+    Number(parts[2]),
+    months[parts[1]],
+    Number(parts[0])
+  );
+}
+
+function formatMoney(value) {
+
+  const num = Number(value || 0);
+
+  return num.toLocaleString("en-IN", {
+    maximumFractionDigits:2,
+    minimumFractionDigits:2
+  });
+}
+
+function formatShort(value) {
+
+  return Number(value || 0).toLocaleString("en-IN", {
+    maximumFractionDigits:0
+  });
+}
+
+function colorClass(value) {
+  return Number(value) >= 0 ? "green" : "red";
+}
+
+function sign(value) {
+  return Number(value) >= 0 ? "+" : "";
+}
+
+function card(title,value,subtitle) {
+
+  return `
+    <div class="card">
+      <div class="label">${title}</div>
+      <div class="value ${colorClass(value)}">
+        ${sign(value)}₹${formatMoney(value)} Cr
+      </div>
+      <div class="sub">${subtitle || ""}</div>
+    </div>
+  `;
+}
+
+function renderDashboard() {
+
+  if (!allRecords.length) {
+    document.getElementById("dashboard").innerHTML =
+      "No data available.";
+    return;
+  }
+
+  const latest = allRecords[0];
+  const previous = allRecords[1];
+
+  const currentMonth =
+    parseDate(latest.date).getMonth();
+
+  const currentYear =
+    parseDate(latest.date).getFullYear();
+
+  const monthRecords = allRecords.filter(r => {
+    const d = parseDate(r.date);
+
+    return d.getMonth() === currentMonth &&
+           d.getFullYear() === currentYear;
+  });
+
+  const fiiMTD = monthRecords.reduce(
+    (sum,r) => sum + Number(r.fii_net),0
+  );
+
+  const diiMTD = monthRecords.reduce(
+    (sum,r) => sum + Number(r.dii_net),0
+  );
+
+  const totalMTD = fiiMTD + diiMTD;
+
+  const html = `
+
+    <div class="cards">
+
+      ${card(
+        "LATEST FII NET",
+        latest.fii_net,
+        latest.date
+      )}
+
+      ${card(
+        "LATEST DII NET",
+        latest.dii_net,
+        latest.date
+      )}
+
+      ${card(
+        "TOTAL INSTITUTIONAL NET",
+        latest.total_net,
+        "FII + DII"
+      )}
+
+      ${card(
+        "MONTH TO DATE NET",
+        totalMTD,
+        monthRecords.length + " trading records"
+      )}
+
+    </div>
+
+    <div class="section">
+
+      <div class="section-title">
+        📅 Latest Trading Session
+      </div>
+
+      <div class="summary-grid">
+
+        <div class="summary-box">
+          <div class="label">FII NET</div>
+          <div class="value ${colorClass(latest.fii_net)}">
+            ${sign(latest.fii_net)}
+            ₹${formatMoney(latest.fii_net)} Cr
+          </div>
+        </div>
+
+        <div class="summary-box">
+          <div class="label">DII NET</div>
+          <div class="value ${colorClass(latest.dii_net)}">
+            ${sign(latest.dii_net)}
+            ₹${formatMoney(latest.dii_net)} Cr
+          </div>
+        </div>
+
+        <div class="summary-box">
+          <div class="label">COMBINED NET</div>
+          <div class="value ${colorClass(latest.total_net)}">
+            ${sign(latest.total_net)}
+            ₹${formatMoney(latest.total_net)} Cr
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="section">
+
+      <div class="section-title">
+        📊 Month-to-Date Institutional Flow
+      </div>
+
+      <div class="summary-grid">
+
+        <div class="summary-box">
+          <div class="label">FII MTD</div>
+          <div class="value ${colorClass(fiiMTD)}">
+            ${sign(fiiMTD)}
+            ₹${formatMoney(fiiMTD)} Cr
+          </div>
+        </div>
+
+        <div class="summary-box">
+          <div class="label">DII MTD</div>
+          <div class="value ${colorClass(diiMTD)}">
+            ${sign(diiMTD)}
+            ₹${formatMoney(diiMTD)} Cr
+          </div>
+        </div>
+
+        <div class="summary-box">
+          <div class="label">TOTAL MTD</div>
+          <div class="value ${colorClass(totalMTD)}">
+            ${sign(totalMTD)}
+            ₹${formatMoney(totalMTD)} Cr
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="section">
+
+      <div class="section-title">
+        📈 Daily Net Flow — FII vs DII
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="flowChart"></canvas>
+      </div>
+
+    </div>
+
+    <div class="section">
+
+      <div class="section-title">
+        📜 Historical Data
+      </div>
+
+      <div class="controls">
+
+        <select id="monthFilter" onchange="filterHistory()">
+          <option value="all">All Months</option>
+        </select>
+
+        <input
+          id="searchDate"
+          placeholder="Search date..."
+          oninput="filterHistory()"
+        >
+
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>FII Buy</th>
+              <th>FII Sell</th>
+              <th>FII Net</th>
+              <th>DII Buy</th>
+              <th>DII Sell</th>
+              <th>DII Net</th>
+              <th>Total Net</th>
+            </tr>
+          </thead>
+
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+
+    </div>
+
+  `;
+
+  document.getElementById("dashboard").innerHTML = html;
+
+  populateMonthFilter();
+
+  filterHistory();
+
+  drawChart();
+}
+
+function populateMonthFilter() {
+
+  const select = document.getElementById("monthFilter");
+
+  const months = {};
+
+  allRecords.forEach(r => {
+
+    const d = parseDate(r.date);
+
+    const key =
+      d.getFullYear() + "-" +
+      String(d.getMonth()+1).padStart(2,"0");
+
+    const label =
+      d.toLocaleString("en-IN",{
+        month:"long",
+        year:"numeric"
+      });
+
+    months[key] = label;
+
+  });
+
+  Object.keys(months).sort().reverse().forEach(key => {
+
+    const option = document.createElement("option");
+
+    option.value = key;
+    option.textContent = months[key];
+
+    select.appendChild(option);
+
+  });
+
+}
+
+function filterHistory() {
+
+  const month =
+    document.getElementById("monthFilter").value;
+
+  const search =
+    document.getElementById("searchDate").value
+      .toLowerCase();
+
+  const filtered = allRecords.filter(r => {
+
+    const d = parseDate(r.date);
+
+    const key =
+      d.getFullYear() + "-" +
+      String(d.getMonth()+1).padStart(2,"0");
+
+    const monthMatch =
+      month === "all" || key === month;
+
+    const dateMatch =
+      r.date.toLowerCase().includes(search);
+
+    return monthMatch && dateMatch;
+
+  });
+
+  const body =
+    document.getElementById("historyBody");
+
+  body.innerHTML = filtered.map(r => `
+
+    <tr>
+      <td>${r.date}</td>
+      <td>${formatMoney(r.fii_buy)}</td>
+      <td>${formatMoney(r.fii_sell)}</td>
+      <td class="${colorClass(r.fii_net)}">
+        ${sign(r.fii_net)}${formatMoney(r.fii_net)}
+      </td>
+      <td>${formatMoney(r.dii_buy)}</td>
+      <td>${formatMoney(r.dii_sell)}</td>
+      <td class="${colorClass(r.dii_net)}">
+        ${sign(r.dii_net)}${formatMoney(r.dii_net)}
+      </td>
+      <td class="${colorClass(r.total_net)}">
+        ${sign(r.total_net)}${formatMoney(r.total_net)}
+      </td>
+    </tr>
+
+  `).join("");
+
+}
+
+function drawChart() {
+
+  const canvas = document.getElementById("flowChart");
+
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+
+  const width = canvas.clientWidth;
+
+  const height = 280;
+
+  const ratio = window.devicePixelRatio || 1;
+
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+
+  ctx.scale(ratio,ratio);
+
+  const records = [...allRecords].reverse();
+
+  const values = records.flatMap(r => [
+    Number(r.fii_net),
+    Number(r.dii_net)
+  ]);
+
+  const maxValue = Math.max(
+    ...values.map(v => Math.abs(v)),
+    100
+  );
+
+  const padding = 35;
+
+  const chartHeight = height - padding*2;
+
+  const zeroY = padding + chartHeight/2;
+
+  const barWidth = Math.max(
+    4,
+    (width-padding*2)/(records.length*2.5)
+  );
+
+  ctx.strokeStyle = "#34445e";
+  ctx.lineWidth = 1;
+
+  ctx.beginPath();
+  ctx.moveTo(padding,zeroY);
+  ctx.lineTo(width-padding,zeroY);
+  ctx.stroke();
+
+  records.forEach((r,i) => {
+
+    const groupWidth =
+      (width-padding*2)/records.length;
+
+    const center =
+      padding + groupWidth*i + groupWidth/2;
+
+    const fii =
+      Number(r.fii_net);
+
+    const dii =
+      Number(r.dii_net);
+
+    const fiiHeight =
+      Math.abs(fii)/maxValue*(chartHeight/2);
+
+    const diiHeight =
+      Math.abs(dii)/maxValue*(chartHeight/2);
+
+    ctx.fillStyle =
+      fii >= 0 ? "#27d49a" : "#ff6476";
+
+    ctx.fillRect(
+      center-barWidth-2,
+      fii >= 0 ? zeroY-fiiHeight : zeroY,
+      barWidth,
+      fiiHeight
+    );
+
+    ctx.fillStyle =
+      dii >= 0 ? "#4c8dff" : "#ffc857";
+
+    ctx.fillRect(
+      center+2,
+      dii >= 0 ? zeroY-diiHeight : zeroY,
+      barWidth,
+      diiHeight
+    );
+
+  });
+
+  ctx.fillStyle = "#8fa1ba";
+  ctx.font = "11px Arial";
+
+  ctx.fillText("FII",padding,15);
+  ctx.fillStyle = "#4c8dff";
+  ctx.fillText("DII",padding+30,15);
+
+}
+
+window.addEventListener("resize",drawChart);
+
+loadData();
+
+</script>
+
+</body>
+</html>
